@@ -1,34 +1,62 @@
-import { createContext, useContext, useState } from 'react'
+import { createContext, useContext, useState, useCallback, useEffect } from 'react'
 
 const AuthContext = createContext()
 
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(
-    JSON.parse(localStorage.getItem('user')) || null
-  )
-  const [token, setToken] = useState(
-    localStorage.getItem('token') || null
-  )
+const readStoredUser = () => {
+  try {
+    const raw = localStorage.getItem('user')
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    localStorage.removeItem('user')
+    return null
+  }
+}
 
-  const login = (userData, tokenData) => {
+export const AuthProvider = ({ children }) => {
+  const [user, setUser] = useState(readStoredUser)
+  const [token, setToken] = useState(() => localStorage.getItem('token') || null)
+
+  const login = useCallback((userData, tokenData) => {
     setUser(userData)
     setToken(tokenData)
     localStorage.setItem('user', JSON.stringify(userData))
     localStorage.setItem('token', tokenData)
-  }
+  }, [])
 
-  const logout = () => {
+  const updateUser = useCallback((partial) => {
+    setUser((prev) => {
+      if (!prev) return prev
+      const next = { ...prev, ...partial }
+      localStorage.setItem('user', JSON.stringify(next))
+      return next
+    })
+  }, [])
+
+  const logout = useCallback(() => {
     setUser(null)
     setToken(null)
     localStorage.removeItem('user')
     localStorage.removeItem('token')
-  }
+  }, [])
+
+  // Keep auth state synced if user logs in/out in another browser tab
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key === 'token' || e.key === 'user') {
+        setToken(localStorage.getItem('token') || null)
+        setUser(readStoredUser())
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
 
   return (
-    <AuthContext.Provider value={{ user, token, login, logout }}>
+    <AuthContext.Provider value={{ user, token, login, updateUser, logout }}>
       {children}
     </AuthContext.Provider>
   )
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => useContext(AuthContext)

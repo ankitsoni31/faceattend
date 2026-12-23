@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, Navigate } from 'react-router-dom'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Register from './pages/Register'
@@ -7,10 +7,10 @@ import Scan from './pages/Scan'
 import Dashboard from './pages/Dashboard'
 import AdminPanel from './pages/AdminPanel'
 import { useAuth } from './context/AuthContext'
-import { Navigate } from 'react-router-dom'
 
 function App() {
   const { user } = useAuth()
+  const isStaff = user?.role === 'admin' || user?.role === 'teacher'
 
   return (
     <Routes>
@@ -19,12 +19,14 @@ function App() {
       <Route path="/register"       element={<Register />} />
       <Route path="/admin-register" element={<AdminRegister />} />
 
-      {/* Student only */}
-      <Route path="/scan"      element={!user ? <Navigate to="/login" /> : user.role === 'student' ? <Scan />      : <Navigate to="/admin" />} />
+      {/* Scan available to students (self-scan) and teachers/admins (kiosk mode) */}
+      <Route path="/scan"      element={!user ? <Navigate to="/login" /> : <Scan />} />
+
+      {/* Student Dashboard */}
       <Route path="/dashboard" element={!user ? <Navigate to="/login" /> : user.role === 'student' ? <Dashboard /> : <Navigate to="/admin" />} />
 
-      {/* Admin only */}
-      <Route path="/admin" element={!user ? <Navigate to="/login" /> : user.role === 'admin' ? <AdminPanel /> : <Navigate to="/dashboard" />} />
+      {/* Admin & Teacher Panel */}
+      <Route path="/admin"     element={!user ? <Navigate to="/login" /> : isStaff ? <AdminPanel /> : <Navigate to="/dashboard" />} />
     </Routes>
   )
 }
